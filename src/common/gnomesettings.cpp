@@ -158,7 +158,14 @@ GnomeSettingsPrivate::GnomeSettingsPrivate(QObject *parent)
     , m_settings(g_settings_new("org.gnome.desktop.interface"))
     , m_fallbackFont(new QFont(QLatin1String("Sans"), 10))
 {
-    gtk_init(nullptr, nullptr);
+    // A Qt Quick shell can use the GSettings palette, fonts and icons without
+    // a second Wayland connection. GTK dialogs still initialize GTK on demand.
+    const bool deferGtk = qEnvironmentVariableIntValue("QGNOMEPLATFORM_DEFER_GTK") == 1;
+    if (deferGtk) {
+        qunsetenv("QGNOMEPLATFORM_DEFER_GTK");
+    } else {
+        gtk_init(nullptr, nullptr);
+    }
 
     // Set log handler to suppress false GtkDialog warnings
     g_log_set_handler("Gtk", G_LOG_LEVEL_MESSAGE, gtkMessageHandler, nullptr);
@@ -502,7 +509,9 @@ void GnomeSettingsPrivate::loadTheme()
 
     // g_object_get(gtk_settings_get_default(), "gtk-theme-name", &m_gtkTheme, NULL);
     m_gtkTheme = getSettingsProperty<QString>(QStringLiteral("gtk-theme"));
-    g_object_get(gtk_settings_get_default(), "gtk-application-prefer-dark-theme", &m_gtkThemeDarkVariant, NULL);
+    if (gdk_display_get_default()) {
+        g_object_get(gtk_settings_get_default(), "gtk-application-prefer-dark-theme", &m_gtkThemeDarkVariant, NULL);
+    }
 
     if (qEnvironmentVariableIsSet("QT_STYLE_OVERRIDE")) {
         styleOverride = QString::fromLocal8Bit(qgetenv("QT_STYLE_OVERRIDE"));
@@ -652,27 +661,37 @@ void GnomeSettingsPrivate::loadStaticHints() {
     }
 
     gint doubleClickTime = 400;
-    g_object_get(gtk_settings_get_default(), "gtk-double-click-time", &doubleClickTime, NULL);
+    if (gdk_display_get_default()) {
+        g_object_get(gtk_settings_get_default(), "gtk-double-click-time", &doubleClickTime, NULL);
+    }
     qCDebug(QGnomePlatform) << "Double click time: " << doubleClickTime;
     m_hints[QPlatformTheme::MouseDoubleClickInterval] = doubleClickTime;
 
     guint longPressTime = 500;
-    g_object_get(gtk_settings_get_default(), "gtk-long-press-time", &longPressTime, NULL);
+    if (gdk_display_get_default()) {
+        g_object_get(gtk_settings_get_default(), "gtk-long-press-time", &longPressTime, NULL);
+    }
     qCDebug(QGnomePlatform) << "Long press time: " << longPressTime;
     m_hints[QPlatformTheme::MousePressAndHoldInterval] = longPressTime;
 
     gint doubleClickDistance = 5;
-    g_object_get(gtk_settings_get_default(), "gtk-double-click-distance", &doubleClickDistance, NULL);
+    if (gdk_display_get_default()) {
+        g_object_get(gtk_settings_get_default(), "gtk-double-click-distance", &doubleClickDistance, NULL);
+    }
     qCDebug(QGnomePlatform) << "Double click distance: " << doubleClickDistance;
     m_hints[QPlatformTheme::MouseDoubleClickDistance] = doubleClickDistance;
 
     gint startDragDistance = 8;
-    g_object_get(gtk_settings_get_default(), "gtk-dnd-drag-threshold", &startDragDistance, NULL);
+    if (gdk_display_get_default()) {
+        g_object_get(gtk_settings_get_default(), "gtk-dnd-drag-threshold", &startDragDistance, NULL);
+    }
     qCDebug(QGnomePlatform) << "Dnd drag threshold: " << startDragDistance;
     m_hints[QPlatformTheme::StartDragDistance] = startDragDistance;
 
     guint passwordMaskDelay = 0;
-    g_object_get(gtk_settings_get_default(), "gtk-entry-password-hint-timeout", &passwordMaskDelay, NULL);
+    if (gdk_display_get_default()) {
+        g_object_get(gtk_settings_get_default(), "gtk-entry-password-hint-timeout", &passwordMaskDelay, NULL);
+    }
     qCDebug(QGnomePlatform) << "Password hint timeout: " << passwordMaskDelay;
     m_hints[QPlatformTheme::PasswordMaskDelay] = passwordMaskDelay;
 

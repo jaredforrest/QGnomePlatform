@@ -94,6 +94,9 @@ bool QGnomePlatformTheme::usePlatformNativeDialog(QPlatformTheme::DialogType typ
 
 QPlatformDialogHelper *QGnomePlatformTheme::createPlatformDialogHelper(QPlatformTheme::DialogType type) const
 {
+    if (!gdk_display_get_default()) {
+        gtk_init(nullptr, nullptr);
+    }
     switch (type) {
     case QPlatformTheme::FileDialog: {
         if (GnomeSettings::canUseFileChooserPortal()) {
